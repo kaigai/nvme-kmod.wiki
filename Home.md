@@ -12,6 +12,22 @@ NVMeドライバは /dev/nvme0n1p1 などのデバイスファイルを持ち、
 したがって、P2P DMAの対象ファイルとは別。
 file descriptorをfget()関数に渡せばfile構造体をgetできる。最後にfputしてあげないとダメ。
 
+対象ファイルから NVMe ドライバへのioctl()ハンドルを引く事はできる。
+但し、実際には extra symbol を使って直接呼び出す。（余分なpage mappingを避けるため）
+
+DMA_SSD2GPUの対象となるのは以下の3種類のソース
+* ユーザ空間のバッファ
+** shared_buffer上の領域（all_visible=1）のケース
+** MVCCチェックで"不可視"判定のものを塗りつぶしたデータ（all_visible=0）
+** このどちらも Lock 済みのページに配置されている事が前提
+* Page Cache上のデータ（4KBアライン）
+* SSD上のブロック（Block-Sizeアライン）
+
+最初の二つはHost RAM->GPU RAMのDMAなので、async_memcpy()の仕組みを使えば
+行けるハズ。
+NVMe-SSDのDMA機構を使うのは最後の一個だけ。
+
+
 ## ファイルオフセット->セクタ番号への変換
 
 VFSでI/Fが規定されているわけではない。
@@ -71,8 +87,13 @@ nvme_submit_io_cmd()への流れは NVME-Donard と同じ。
 nvme_submit_io_cmd()は非staticなのでシンボル解決可能。
 GPU Memoryをiodへマップしたりする辺りは、ほとんど同じ。
 
+## async_memcpyの調査
 
+raid5.c の利用ケースでは、async_memcpy()をコール後、戻り値の tx を
+init_async_submit() にセット、async_trigger_callback() を呼び出していた。
+両方とも汎用の関数でEXPORT_SYMBOL()されている。
 
+NVMe-SSD側がSyncなので、先にメモリコピー発動、次にSSD->GPUが正しいか。
 
 ## DMデバイスの場合
 
