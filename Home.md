@@ -50,6 +50,30 @@ i_sb->bd_disk を参照した結果
 
 => これを使って NVME デバイスのioctl()をコールできるはず。
 
+## NVMeドライバの呼び出し方法
+
+* nvme_fops 経由で ioctl を呼び出す。
+-> コマンドの余計なコピーが入る。互換性は保てる。ライブラリとの協調作業になりそう…。
+
+* upstream kernelの場合、EXPORT_SYMBOL_GPU()がちょろちょろ。
+-> これを見るのが先決か
+
+* RHEL7/CentOS7の場合
+EXPORT_SYMBOL()が無いので、シンボルの自己解決が必要。
+
+nvme_ioctl
+NVME_IOCTL_SUBMIT_IO -> nvme_submit_io
+
+nvme_submit_io
+nvme_map_user_pagesとnvme_setup_prpを呼び、nvme_submit_io_cmd()をコール。
+nvme_submit_io_cmd()への流れは NVME-Donard と同じ。
+
+nvme_submit_io_cmd()は非staticなのでシンボル解決可能。
+GPU Memoryをiodへマップしたりする辺りは、ほとんど同じ。
+
+
+
+
 ## DMデバイスの場合
 
-調べ中…。
+そもそもRAID1なら同じブロックに同じ内容を書き込むわけだから、DMデバイスの下さえNVMe-SSDと確認できればOK?
