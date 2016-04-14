@@ -66,6 +66,14 @@ i_sb->bd_disk を参照した結果
 
 => これを使って NVME デバイスのioctl()をコールできるはず。
 
+
+Ext4/XFSともに、非常に小さなファイルに対して"inline"化がされているケースがある。
+通常、PostgreSQLデータファイルではあり得ないので、ioctl()が入った時に、サポート
+外として弾いてよい。XFSのinlineチェックは？
+  ext4_has_inline_data()
+
+POSIX File Lockでwrite(2)へのプロテクトできるか？
+
 ## NVMeドライバの呼び出し方法
 
 * nvme_fops 経由で ioctl を呼び出す。
